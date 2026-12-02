@@ -1,0 +1,156 @@
+/* PSL Event Gallery
+   Add permanent images to the `permanentPhotos` list below.
+   Example:
+   { src: "images/past-events/event-photo-01.jpg",
+     title: "PSL Open Tournament",
+     date: "June 2026",
+     category: "tournament" }
+*/
+document.addEventListener("DOMContentLoaded", function () {
+  const grid = document.getElementById("galleryGrid");
+  const picker = document.getElementById("photoUpload");
+  const count = document.getElementById("photoCount");
+  const empty = document.getElementById("emptyGallery");
+  const filterButtons = document.querySelectorAll(".filter-button");
+  const lightbox = document.getElementById("lightbox");
+  const lightboxImage = document.getElementById("lightboxImage");
+  const lightboxCaption = document.getElementById("lightboxCaption");
+  const closeButton = document.getElementById("lightboxClose");
+  const previousButton = document.getElementById("lightboxPrev");
+  const nextButton = document.getElementById("lightboxNext");
+
+  // Add your real event photos here after copying them into images/past-events/.
+  const permanentPhotos = [
+    // { src: "images/past-events/psl-open-2026.jpg", title: "PSL Open Tournament", date: "June 2026", category: "tournament" },
+  ];
+
+  let photos = permanentPhotos.map(photo => ({ ...photo, temporary: false }));
+  let visiblePhotos = [];
+  let activeFilter = "all";
+  let activeIndex = 0;
+  const objectUrls = [];
+
+  function makeCard(photo, index) {
+    const card = document.createElement("article");
+    card.className = "gallery-card";
+    card.dataset.category = photo.category || "community";
+
+    const imageButton = document.createElement("button");
+    imageButton.className = "gallery-image-button";
+    imageButton.type = "button";
+    imageButton.setAttribute("aria-label", "View " + (photo.title || "event photo"));
+
+    const image = document.createElement("img");
+    image.src = photo.src;
+    image.alt = photo.title || "Pinoy Super Liga event photo";
+    image.loading = "lazy";
+    imageButton.appendChild(image);
+
+    const info = document.createElement("div");
+    info.className = "gallery-card-info";
+
+    const category = document.createElement("span");
+    category.className = "gallery-category";
+    category.textContent = (photo.category || "community").replace("-", " ");
+
+    const title = document.createElement("h3");
+    title.textContent = photo.title || "PSL Event";
+
+    const date = document.createElement("p");
+    date.textContent = photo.date || "Pinoy Super Liga";
+
+    info.append(category, title, date);
+    card.append(imageButton, info);
+    imageButton.addEventListener("click", () => openLightbox(index));
+    return card;
+  }
+
+  function render() {
+    grid.querySelectorAll(".gallery-card").forEach(card => card.remove());
+    visiblePhotos = photos
+      .map((photo, originalIndex) => ({ photo, originalIndex }))
+      .filter(item => activeFilter === "all" || item.photo.category === activeFilter);
+
+    visiblePhotos.forEach((item, visibleIndex) => {
+      const card = makeCard(item.photo, visibleIndex);
+      grid.appendChild(card);
+    });
+
+    count.textContent = String(visiblePhotos.length);
+    empty.hidden = visiblePhotos.length > 0;
+    if (visiblePhotos.length === 0) {
+      const message = empty.querySelector("p");
+      message.textContent = photos.length
+        ? "No photos in this category yet. Try another filter or add more event photos."
+        : "Start building your gallery by adding photos from past tournaments, events and team activities.";
+    }
+  }
+
+  filterButtons.forEach(button => {
+    button.addEventListener("click", function () {
+      filterButtons.forEach(item => item.classList.remove("active"));
+      button.classList.add("active");
+      activeFilter = button.dataset.filter;
+      render();
+    });
+  });
+
+  picker.addEventListener("change", function () {
+    const files = Array.from(picker.files || []).filter(file => file.type.startsWith("image/"));
+    files.forEach(file => {
+      const url = URL.createObjectURL(file);
+      objectUrls.push(url);
+      photos.push({
+        src: url,
+        title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "),
+        date: "New photo preview",
+        category: "community",
+        temporary: true
+      });
+    });
+    activeFilter = "all";
+    filterButtons.forEach(item => item.classList.toggle("active", item.dataset.filter === "all"));
+    render();
+    picker.value = "";
+  });
+
+  function openLightbox(index) {
+    if (!visiblePhotos.length) return;
+    activeIndex = index;
+    const photo = visiblePhotos[activeIndex].photo;
+    lightboxImage.src = photo.src;
+    lightboxImage.alt = photo.title || "PSL event photo";
+    lightboxCaption.textContent = (photo.title || "PSL Event") + (photo.date ? " — " + photo.date : "");
+    lightbox.classList.add("open");
+    lightbox.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeLightbox() {
+    lightbox.classList.remove("open");
+    lightbox.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+  }
+
+  function moveLightbox(direction) {
+    if (!visiblePhotos.length) return;
+    activeIndex = (activeIndex + direction + visiblePhotos.length) % visiblePhotos.length;
+    openLightbox(activeIndex);
+  }
+
+  closeButton.addEventListener("click", closeLightbox);
+  previousButton.addEventListener("click", () => moveLightbox(-1));
+  nextButton.addEventListener("click", () => moveLightbox(1));
+  lightbox.addEventListener("click", event => {
+    if (event.target === lightbox) closeLightbox();
+  });
+  document.addEventListener("keydown", event => {
+    if (!lightbox.classList.contains("open")) return;
+    if (event.key === "Escape") closeLightbox();
+    if (event.key === "ArrowLeft") moveLightbox(-1);
+    if (event.key === "ArrowRight") moveLightbox(1);
+  });
+
+  window.addEventListener("beforeunload", () => objectUrls.forEach(URL.revokeObjectURL));
+  render();
+});
